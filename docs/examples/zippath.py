@@ -1,3 +1,4 @@
+import errno
 import posixpath
 
 from pathlib_abc import PathInfo, ReadablePath, vfspath
@@ -79,10 +80,20 @@ class ZipPath(ReadablePath):
         return self.zip_file.filetree.resolve(vfspath(self))
 
     def __open_reader__(self):
-        return self.zip_file.open(self.info.zip_info, 'r')
+        info = self.info
+        if not info.exists():
+            raise FileNotFoundError(errno.ENOENT, "File not found", self)
+        elif info.is_dir():
+            raise IsADirectoryError(errno.EISDIR, "Is a directory", self)
+        return self.zip_file.open(info.zip_info, 'r')
 
     def iterdir(self):
-        return (self / name for name in self.info.children)
+        info = self.info
+        if not info.exists():
+            raise FileNotFoundError(errno.ENOENT, "File not found", self)
+        elif not info.is_dir():
+            raise NotADirectoryError(errno.ENOTDIR, "Not a directory", self)
+        return (self / name for name in info.children)
 
     def readlink(self):
         raise NotImplementedError
